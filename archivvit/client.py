@@ -9,7 +9,7 @@ from curl_cffi import requests as creq
 
 from . import session
 from .config import Config
-from .parse import BASE, is_challenge
+from .parse import BASE, is_challenge, is_hard_block
 from .store import Store
 
 log = logging.getLogger(__name__)
@@ -39,7 +39,9 @@ class Reddit:
     def _connect(self, fresh: bool):
         cookies = None if fresh else session.load(self.cfg.cookies_path)
         if not cookies:
-            warmup = f"{BASE}/r/{self.cfg.subreddits[0]}/hot/"
+            # Visit the root domain first: Reddit's bot check blocks direct /r/<sub>/ visits
+            # from datacenter IPs, but the root domain passes and sets the cookies we need.
+            warmup = "https://www.reddit.com/"
             cookies = session.browser_cookies(self.cfg.user_agent, warmup)
             session.save(self.cfg.cookies_path, cookies)
         self.http = creq.Session(impersonate="chrome")
@@ -98,7 +100,8 @@ class Reddit:
             if reset is not None:
                 self.reset_at = time.monotonic() + float(reset)
             challenge = r.status_code == 200 and is_challenge(r.text)
-            note = "challenge" if challenge else None
+            hard_block = r.status_code == 200 and is_hard_block(r.text)
+            note = "challenge" if challenge else ("hard block" if hard_block else None)
             self.store.log_fetch(method, url, r.status_code, len(r.content), ms, self.remaining, note)
             log.debug("%s %s -> %d %dB %dms rl=%s", method, url, r.status_code, len(r.content), ms, rem)
 
@@ -107,7 +110,7 @@ class Reddit:
                 log.warning("429 on %s, sleeping %.0fs", url, wait)
                 time.sleep(wait)
                 continue
-            if r.status_code == 403 or challenge:
+            if r.status_code == 403 or challenge or hard_block:
                 if attempt == 0:
                     log.warning("%s on %s, refreshing browser cookies", note or 403, url)
                     self._connect(fresh=True)

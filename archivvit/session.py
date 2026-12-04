@@ -12,6 +12,8 @@ REQUIRED = {"csrf_token", "loid"}
 
 
 def browser_cookies(user_agent: str, warmup_url: str) -> list[dict]:
+    """Get cookies by visiting the site in headless Chromium. Reddit now serves a hard block
+    on direct /r/<sub>/ visits, so we visit the root domain first to establish a session."""
     from playwright.sync_api import sync_playwright
 
     t = time.monotonic()
@@ -20,6 +22,14 @@ def browser_cookies(user_agent: str, warmup_url: str) -> list[dict]:
         try:
             ctx = browser.new_context(user_agent=user_agent, locale="en-US", viewport={"width": 1280, "height": 900})
             page = ctx.new_page()
+
+            # Reddit's bot check now blocks direct /r/<sub>/ visits. Visit the root domain
+            # first to establish a session and get initial cookies, then navigate to the
+            # actual warmup URL.
+            root = "https://www.reddit.com/"
+            page.goto(root, wait_until="domcontentloaded")
+            page.wait_for_timeout(2000)
+
             page.goto(warmup_url, wait_until="domcontentloaded")
             for _ in range(30):
                 cookies = ctx.cookies()

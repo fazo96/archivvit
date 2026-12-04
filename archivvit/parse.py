@@ -222,3 +222,8 @@ def spelled_as(html: str, sub: str) -> str | None:
 def is_challenge(html: str) -> bool:
     """The bot-check page served instead of content (small, auto-submits a `solution` form)."""
     return len(html) < 30_000 and 'namedItem("solution")' in html
+
+
+def is_hard_block(html: str) -> bool:
+    """Reddit's "blocked by network security" page: no cookies will fix it, the IP is blocked."""
+    return "blocked by network security" in html

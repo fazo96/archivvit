@@ -118,3 +118,34 @@ def test_gallery():
          "srcset": "https://preview.redd.it/a-v0-two.png?width=640&s=2 640w", "width": 800, "height": 1200},
     ]
     assert parse.parse_comments(load("thread")).post.gallery is None
+
+# A video post's thread page, trimmed to the post: the player holds Reddit's HLS playlist and the
+# poster image shown before it plays. The second post is an ad in a feed, not the thread's post.
+VIDEO = """<html><body>
+<shreddit-post id="t3_vid" view-context="CommentsPage" post-type="video" subreddit-name="linux"
+  post-title="A video" permalink="/r/linux/comments/vid/a_video/" content-href="https://v.redd.it/abc"
+  domain="v.redd.it">
+<shreddit-async-loader bundlename="shreddit_player_loader">
+  <shreddit-player src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=hd&amp;v=1&amp;a=1" autoplay="" post-id="t3_vid">
+    <source src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=hd&amp;v=1&amp;a=1"
+      type="application/vnd.apple.mpegURL">
+    <img alt="media poster" src="https://external-preview.redd.it/poster.png?width=640&amp;s=x">
+  </shreddit-player>
+</shreddit-async-loader>
+</shreddit-post>
+<shreddit-post id="t3_ad" post-type="video" subreddit-name="linux">
+  <shreddit-player src="https://v.redd.it/ad/HLSPlaylist.m3u8"></shreddit-player>
+</shreddit-post>
+</body></html>"""
+
+
+def test_video():
+    post = parse.parse_comments(VIDEO).post
+    assert post.video == {
+        "src": "https://v.redd.it/abc/HLSPlaylist.m3u8?f=hd&v=1&a=1",
+        "type": "application/vnd.apple.mpegURL",
+        "poster": "https://external-preview.redd.it/poster.png?width=640&s=x",
+    }
+    # no post of its own in the page: nothing to embed, and not the other post's player
+    assert parse.parse_comments(VIDEO.replace('view-context="CommentsPage"', 'view-context="SubredditFeed"')).post is None
+    assert parse.parse_comments(load("thread")).post.video is None

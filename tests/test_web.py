@@ -156,3 +156,23 @@ def test_gallery_viewer(tmp_path):
     # archived before galleries were parsed: still the link to Reddit
     html = client.get("/r/NixOS/comments/old/post/").get_data(as_text=True)
     assert 'class="gallery"' not in html and 'href="https://www.reddit.com/gallery/old"' in html
+
+
+def test_video_post_embeds_player(tmp_path):
+    s = Store(config.load(tmp_path).db_path)
+    video = {"src": "https://v.redd.it/abc/HLSPlaylist.m3u8?f=hd&v=1&a=1",
+             "type": "application/vnd.apple.mpegURL", "poster": "https://external-preview.redd.it/p.png"}
+    s.record_thread(post("t3_vid", post_type="video", url="https://v.redd.it/abc", domain="v.redd.it",
+                         permalink="/r/NixOS/comments/vid/post/", video=video), "t3_vid", [])
+    # archived before video was parsed: still the link to Reddit
+    s.record_thread(post("t3_old", post_type="video", url="https://v.redd.it/old", domain="v.redd.it",
+                         permalink="/r/NixOS/comments/old/post/"), "t3_old", [])
+    s.close()
+    client = create_app(tmp_path).test_client()
+    html = client.get("/r/NixOS/comments/vid/post/").get_data(as_text=True)
+    assert '<video class="post-video" controls playsinline preload="metadata"' in html
+    assert '<source src="https://v.redd.it/abc/HLSPlaylist.m3u8?f=hd&amp;v=1&amp;a=1"' in html
+    assert 'poster="https://external-preview.redd.it/p.png"' in html
+    assert 'class="link-out"' not in html
+    html = client.get("/r/NixOS/comments/old/post/").get_data(as_text=True)
+    assert "<video" not in html and 'class="link-out"' in html

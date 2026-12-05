@@ -201,6 +201,7 @@ def create_app(data_dir: Path, scheduler=None, fetcher=None) -> Flask:
         return render_template(
             "thread.html", post=post, tree=comment_tree(rows, sort), sort=sort, render=render,
             gallery=json.loads(post["gallery"]) if post["gallery"] else None,
+            video=json.loads(post["video"]) if post["video"] else None,
             reddit_url="https://www.reddit.com" + post["permalink"], focus=focus, focus_id=focus_id,
             focus_missing=bool(focus_id) and focus_id not in {r["id"] for r in rows},
             thread_job=job(THREAD, pid), comment_job=job(COMMENT, f"{pid}/{focus}") if focus else None,

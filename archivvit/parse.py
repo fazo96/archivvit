@@ -34,6 +34,7 @@ class Post:
     flair: str | None = None
     body_html: str | None = None
     gallery: list[dict] | None = None  # thread pages only: [{url, src, srcset, width, height}]
+    video: dict | None = None  # thread pages only: {src, type, poster}
 
 
 @dataclass
@@ -138,6 +139,30 @@ def _media(url: str | None) -> bool:
     return bool(url) and url.startswith("https://") and (urlsplit(url).hostname or "").endswith(".redd.it")
 
 
+def _media_url(url: str | None) -> str | None:
+    """A Reddit media URL, unescaped, or None: anything else (javascript:, a tracking pixel, an
+    ad's creative) is not something to embed."""
+    if not url or not url.startswith("https://"):
+        return None
+    url = unescape(url)
+    return url if _media(url) else None
+
+
+def _video(el) -> dict | None:
+    """A video post's player: its HLS playlist and the poster image Reddit shows before playing.
+    Only the post's own element is searched, so an ad's player or a comment's GIF is not taken
+    for the post's video."""
+    for player in el.cssselect("shreddit-player"):
+        src = _media_url(player.get("src"))
+        if not src:
+            continue
+        source = player.cssselect("source[src]")
+        posters = [p for p in (_media_url(i.get("src")) for i in player.cssselect("img[src]")) if p]
+        return {"src": src, "type": (source[0].get("type") if source else None) or "application/x-mpegURL",
+                "poster": posters[0] if posters else None}
+    return None
+
+
 def _gallery(el) -> list[dict] | None:
     """A gallery post's images: one `<li slot="page-N">` each, a preview.redd.it <img> in the
     <figure> (later ones lazy, as data-lazy-*) and the full-size i.redd.it one for Reddit's lightbox."""
@@ -178,6 +203,7 @@ def parse_comments(html: str) -> Fragment:
     if main:
         frag.post = _post(main[0])
         frag.post.gallery = _gallery(main[0])
+        frag.post.video = _video(main[0])
     for el in _select(doc, "shreddit-comment"):
         a = el.attrib
         cid = a.get("thingid")

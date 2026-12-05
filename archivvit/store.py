@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS posts (
   first_thread_fetch TEXT,
   last_thread_fetch TEXT,
   pinned INTEGER NOT NULL DEFAULT 0,
-  gallery TEXT
+  gallery TEXT,
+  video TEXT
 );
 CREATE INDEX IF NOT EXISTS posts_sub_seen ON posts (subreddit, last_seen_hot);
 
@@ -91,6 +92,9 @@ class Store:
         if "gallery" not in cols:
             with self.db:
                 self.db.execute("ALTER TABLE posts ADD COLUMN gallery TEXT")
+        if "video" not in cols:
+            with self.db:
+                self.db.execute("ALTER TABLE posts ADD COLUMN video TEXT")
 
     def close(self):
         self.db.close()
@@ -100,9 +104,10 @@ class Store:
         self.db.execute(
             """
             INSERT INTO posts (id, subreddit, title, author, score, upvote_ratio, comment_count, created,
-                               post_type, permalink, url, domain, flair, body_html, gallery, first_seen, last_seen_hot)
+                               post_type, permalink, url, domain, flair, body_html, gallery, video,
+                               first_seen, last_seen_hot)
             VALUES (:id, :subreddit, :title, :author, :score, :upvote_ratio, :comment_count, :created,
-                    :post_type, :permalink, :url, :domain, :flair, :body_html, :gallery, :at, :hot)
+                    :post_type, :permalink, :url, :domain, :flair, :body_html, :gallery, :video, :at, :hot)
             ON CONFLICT (id) DO UPDATE SET
               title = excluded.title,
               score = coalesce(excluded.score, score),
@@ -112,9 +117,11 @@ class Store:
               url = coalesce(excluded.url, url),
               body_html = coalesce(excluded.body_html, body_html),
               gallery = coalesce(excluded.gallery, gallery),
+              video = coalesce(excluded.video, video),
               last_seen_hot = coalesce(excluded.last_seen_hot, last_seen_hot)
             """,
-            {**vars(p), "gallery": json.dumps(p.gallery) if p.gallery else None, "at": at,
+            {**vars(p), "gallery": json.dumps(p.gallery) if p.gallery else None,
+             "video": json.dumps(p.video) if p.video else None, "at": at,
              "hot": at if seen_in_hot else None},
         )
 

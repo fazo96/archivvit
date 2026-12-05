@@ -72,7 +72,14 @@ def test_fetch_queues_job_and_page_reloads(app_and_fetcher):
     assert r.status_code == 302 and r.headers["Location"] == "/r/NixOS/comments/zzz/"
     assert f.submitted == [("thread", "zzz")]
     html = client.get("/r/NixOS/comments/zzz/").get_data(as_text=True)
-    assert "Fetching from Reddit" in html and 'http-equiv="refresh"' in html
+    assert "Fetching from Reddit" in html and "/job/thread/zzz" in html
+    assert 'http-equiv="refresh"' not in html
+    # the polling endpoint reports the job while it runs and goes quiet when it is done
+    assert client.get("/job/thread/zzz").get_json() == {"active": True, "state": "queued", "error": None}
+    f.jobs[("thread", "zzz")].state = "done"
+    assert client.get("/job/thread/zzz").get_json()["active"] is False
+    assert client.get("/job/thread/../x").status_code == 404
+    assert client.get("/job/nope/zzz").status_code == 404
 
 
 def test_fetch_rejects_bad_input_and_foreign_origin(app_and_fetcher):
@@ -92,7 +99,7 @@ def test_failed_job_shows_error(app_and_fetcher):
     f.jobs[("thread", "zzz")] = Job("thread", "zzz", state="failed", error="Blocked: 403")
     html = client.get("/r/NixOS/comments/zzz/").get_data(as_text=True)
     assert "The fetch failed: Blocked: 403" in html and "Fetch from Reddit" in html
-    assert 'http-equiv="refresh"' not in html
+    assert 'http-equiv="refresh"' not in html and "/job/thread/zzz" not in html
 
 
 def test_short_and_gallery_links(app_and_fetcher):

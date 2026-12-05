@@ -254,6 +254,19 @@ def create_app(data_dir: Path, scheduler=None, fetcher=None) -> Flask:
         nxt = request.form.get("next", "/")
         return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/")
 
+    @app.get("/job/<kind>/<path:target>")
+    def job_status(kind, target):
+        """What the page's polling script asks while a fetch runs: reload when it is no longer active."""
+        valid = {
+            THREAD: ID.fullmatch(target),
+            COMMENT: re.fullmatch(r"[a-z0-9]{1,16}/[a-z0-9]{1,16}", target),
+            HOT: SUBREDDIT.fullmatch(target),
+        }.get(kind)
+        if not valid or not fetcher:
+            abort(404)
+        j = fetcher.status(kind, target)
+        return {"active": bool(j and j.active), "state": j.state if j else None, "error": j.error if j else None}
+
     @app.post("/subreddits/add")
     def add_subreddit():
         sub = request.form.get("sub", "")

@@ -10,12 +10,30 @@
 
 {% macro job_status(job) %}
 {% if job and job.active %}
-<p class="notice busy">Fetching from Reddit{% if job.phase %}: {{ job.phase }}{% endif %}… this page reloads by itself.</p>
+<p class="notice busy">Fetching from Reddit{% if job.phase %}: {{ job.phase }}{% endif %}… this page updates by itself when it is done.</p>
 {% elif job and job.state == 'failed' %}
 <p class="notice error">The fetch failed: {{ job.error }}</p>
 {% endif %}
 {% endmacro %}
 
 {% macro refresh_while() %}
-{% for j in varargs if j and j.active %}{% if loop.first %}<meta http-equiv="refresh" content="3">{% endif %}{% endfor %}
+{# Poll the job's state and reload once it finishes: a <meta http-equiv="refresh"> loop would
+   interrupt a video mid-play and reset collapsed comments while the fetch runs. #}
+{% for j in varargs if j and j.active %}
+<script>
+  (function () {
+    const url = "{{ url_for('job_status', kind=j.kind, target=j.target) }}";
+    const timer = setInterval(async () => {
+      try {
+        const r = await fetch(url, {headers: {Accept: "application/json"}});
+        if ((await r.json()).active) return;
+      } catch {
+        return;  // keep polling; the fetch may still be running
+      }
+      clearInterval(timer);
+      location.reload();
+    }, 3000);
+  })();
+</script>
+{% endfor %}
 {% endmacro %}

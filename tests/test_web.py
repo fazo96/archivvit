@@ -123,6 +123,22 @@ def test_renderer_linked_ids():
     assert Renderer.linked_ids('<a href="https://www.reddit.com/r/x/comments/abc/t/">', None) == ["t3_abc"]
 
 
+def test_renderer_images_open_the_lightbox():
+    r = Renderer(set())
+    # an image link's own page would be "Not available here": the anchor is dropped, the
+    # <img> becomes a lightbox anchor whose href is the image
+    out = str(r('<p><a href="https://i.redd.it/a.png"><img src="https://preview.redd.it/a.png?w=640" alt="a"></a></p>'))
+    assert out == ('<p><a class="md-image" href="https://preview.redd.it/a.png?w=640" target="_blank" '
+                   'rel="noopener noreferrer nofollow"><img src="https://preview.redd.it/a.png?w=640" '
+                   'alt="a" loading="lazy"></a></p>')
+    # a bare media <img> gets the same anchor
+    out = str(r('<p><img src="https://i.redd.it/b.png" alt="b"></p>'))
+    assert 'class="md-image" href="https://i.redd.it/b.png"' in out and 'alt="b"' in out
+    # anything else is left alone
+    out = str(r('<p><a href="https://example.com/x.png"><img src="https://evil.example/x.png"></a></p>'))
+    assert out == '<p><a href="https://example.com/x.png" rel="noopener noreferrer nofollow"><img src="https://evil.example/x.png"></a></p>'
+
+
 def test_copy_links_are_reddit_urls(client):
     thread = client.get("/r/NixOS/comments/aaa/post/").get_data(as_text=True)
     assert 'class="copy-link" href="https://www.reddit.com/r/NixOS/comments/aaa/post/"' in thread
@@ -151,7 +167,7 @@ def test_gallery_viewer(tmp_path):
     s.close()
     client = create_app(tmp_path).test_client()
     html = client.get("/r/NixOS/comments/gal/post/").get_data(as_text=True)
-    assert '<a href="https://i.redd.it/two.png"><img src="https://preview.redd.it/two.png?width=640&amp;s=two"' in html
+    assert '<a class="md-image" href="https://i.redd.it/two.png"><img src="https://preview.redd.it/two.png?width=640&amp;s=two"' in html
     assert '2 / 2' in html and 'href="#g2"' in html
     # archived before galleries were parsed: still the link to Reddit
     html = client.get("/r/NixOS/comments/old/post/").get_data(as_text=True)

@@ -41,5 +41,42 @@
       setTimeout(() => (a.textContent = "copy link"), 1500);
     });
   </script>
+  <div class="lightbox" id="lightbox" hidden>
+    <button class="lightbox-close" type="button" aria-label="Close">×</button>
+    <img class="lightbox-image" alt="">
+  </div>
+  <script>
+    // Images in posts and comments open here instead of Reddit's page for the image:
+    // click or Enter opens, click outside, × or Escape closes; the anchor itself is the
+    // "open in new tab" link, so a normal click still works when JavaScript is off.
+    (function () {
+      const box = document.getElementById("lightbox");
+      const img = box.querySelector("img");
+      function open(src, alt) {
+        img.src = src;
+        img.alt = alt || "";
+        box.hidden = false;
+        document.body.style.overflow = "hidden";
+      }
+      function close() {
+        box.hidden = true;
+        img.removeAttribute("src");
+        document.body.style.overflow = "";
+      }
+      document.addEventListener("click", (e) => {
+        const a = e.target.closest("a.md-image");
+        if (a) {
+          e.preventDefault();
+          open(a.href, a.querySelector("img")?.alt);
+          return;
+        }
+        if (e.target.closest(".lightbox-close")) close();
+        else if (!box.hidden && e.target === box) close();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !box.hidden) close();
+      });
+    })();
+  </script>
 </body>
 </html>

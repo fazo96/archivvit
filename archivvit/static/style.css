@@ -247,6 +247,8 @@ button.secondary { background: var(--accent-soft); color: var(--accent); }
 .md { overflow-wrap: anywhere; }
 .md p { margin: 0.4rem 0; }
 .md img, .md video { max-width: 100%; height: auto; }
+.md a.md-image { display: inline-block; }
+a.md-image img { cursor: zoom-in; border-radius: 0.3rem; }
 .md pre {
   overflow-x: auto;
   padding: 0.6rem;
@@ -340,6 +342,36 @@ button {
   border: 0;
   border-radius: 0.4rem;
   font-weight: 600;
+  cursor: pointer;
+}
+
+/* Lightbox: an image opened from a post or comment fills most of the screen. */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.85);
+  cursor: zoom-out;
+}
+.lightbox[hidden] { display: none; }
+.lightbox img {
+  max-width: 92vw;
+  max-height: 92vh;
+  border-radius: 0.3rem;
+}
+.lightbox-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  padding: 0.2rem 0.6rem;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
   cursor: pointer;
 }
 

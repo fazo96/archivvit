@@ -47,7 +47,8 @@ def _parse(ts: str):
 
 
 class Renderer:
-    """Sanitizes Reddit's HTML; thread links we have archived point here, other relative links to Reddit."""
+    """Sanitizes Reddit's HTML; thread links we have archived point here, other relative links to
+    Reddit, and images on Reddit's media hosts open in a lightbox instead of Reddit's page."""
 
     def __init__(self, local: set[str]):
         self.local = local
@@ -62,6 +63,11 @@ class Renderer:
                     ids.add("t3_" + m.group(2))
         return sorted(ids)
 
+    @staticmethod
+    def _media(url: str | None) -> bool:
+        """A Reddit media URL: a .redd.it host, https only."""
+        return bool(url) and url.startswith("https://") and (urlsplit(url).hostname or "").endswith(".redd.it")
+
     def _attr(self, element, attribute, value):
         if element == "a" and attribute == "href":
             m = THREAD_LINK.match(value)
@@ -71,13 +77,35 @@ class Renderer:
                 return "https://www.reddit.com" + value
         return value
 
+    def _image(self, src: str, alt: str | None) -> str:
+        """A media <img>: an anchor whose href is the image itself. Clicking it opens the
+        lightbox (base.html); with JavaScript off the anchor is the link, so the image opens
+        in a new tab either way."""
+        src = src.replace('"', "&quot;")
+        alt = (alt or "").replace('"', "&quot;")
+        return (f'<a class="md-image" href="{src}" target="_blank" '
+                f'rel="noopener noreferrer nofollow"><img src="{src}" '
+                f'alt="{alt}" loading="lazy"></a>')
+
+    def _unwrap(self, m: re.Match) -> str:
+        """An <a> whose only content is a media <img>: drop the anchor, keep the image. Its
+        href is the image's own page, which would be "Not available here"."""
+        return m.group(2) if self._media(m.group(1)) else m.group(0)
+
+    def _rewrite(self, m: re.Match) -> str:
+        src, alt = m.group(1), m.group(2)
+        return self._image(src, alt) if self._media(src) else m.group(0)
+
     def __call__(self, html: str | None) -> Markup:
         if not html:
             return Markup("")
-        return Markup(nh3.clean(
+        clean = nh3.clean(
             html, attribute_filter=self._attr, link_rel="noopener noreferrer nofollow",
             allowed_classes={"span": {"md-spoiler-text"}},
-        ))
+        )
+        clean = re.sub(r'<a href="([^"]+)"[^>]*>(<img[^>]*>)</a>', self._unwrap, clean)
+        clean = re.sub(r'<img src="([^"]+)"(?:[^>]*?alt="([^"]*)")?[^>]*>', self._rewrite, clean)
+        return Markup(clean)
 
 
 def focus_comment(slug: str | None) -> str | None:
